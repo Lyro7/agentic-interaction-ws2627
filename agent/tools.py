@@ -1,9 +1,32 @@
 import os
+import json
+from pathlib import Path
 from urllib.parse import quote
 
 import requests
 
+CALENDAR_FILE = Path(__file__).resolve().parent.parent / "var" / "calendar.jsonl"
+IRREVERSIBLE_TOOLS = frozenset({"createAppointment"})
+
 tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "createAppointment",
+            "description": "Create a calendar appointment.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "date": {"type": "string", "description": "Date in YYYY-MM-DD format."},
+                    "start": {"type": "string", "description": "Start time in HH:MM format."},
+                    "end": {"type": "string", "description": "End time in HH:MM format."},
+                    "title": {"type": "string", "description": "Appointment title."}
+                },
+                "required": ["date", "start", "end", "title"],
+                "additionalProperties": False
+            }
+        }
+    },
     {
         "type": "function",
         "function": {
@@ -92,7 +115,15 @@ def getTransit(origin: str, destination: str, date: str):
     response.raise_for_status()
     return response.json()
 
+def createAppointment(date: str, start: str, end: str, title: str):
+    appointment = {"date": date, "start": start, "end": end, "title": title}
+    CALENDAR_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with CALENDAR_FILE.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(appointment, ensure_ascii=False) + "\n")
+    return appointment
+
 tool_handlers = {
+    "createAppointment": createAppointment,
     "getCalendar": getCalendar,
     "getWeather":  getWeather,
     "getTransit":  getTransit,
