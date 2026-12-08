@@ -41,6 +41,35 @@ These commands work in either mode. In PowerShell, set `$env:CONDITION` first. O
 | Find a train connection | `python -m agent "How can I get from Ulm to Munich by train on 29 Oct 2026?"` |
 | Create an appointment | `python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."` |
 
+## Run from a context signal
+
+`python -m agent --trigger` reads `context.json` from `DATA_BASE_URL` and runs once. It stops during quiet hours or when there is no signal, and prints the reason. It processes the first available signal. With a travel-time signal, it checks the calendar and train timetable before creating a block. `CONDITION` controls approval as usual.
+
+The published context uses 29 October 2026 at 07:20, outside quiet hours (22:00 to 07:00). The timetable has no train that fits between the two appointments, so the first command reports that no solution is feasible. The second command sets `NOW` to 23:10, inside quiet hours.
+[Mock context](https://github.com/jhbelz/agentic-interaction-data/blob/main/v1/context.json)
+
+### Windows PowerShell
+
+```powershell
+$env:CONDITION = 'direct'
+Remove-Item Env:NOW -ErrorAction SilentlyContinue
+python -m agent --trigger
+
+$env:NOW = '2026-10-29T23:10'
+python -m agent --trigger
+Remove-Item Env:NOW
+```
+
+### macOS (zsh or Bash)
+
+```bash
+unset NOW
+CONDITION=direct python -m agent --trigger
+NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger
+```
+
+To test the case without a signal, serve a local copy of the mock data with `python -m http.server 8000` from the data repository root. Set `"signals": []` in the local `v1/context.json`, set `DATA_BASE_URL` to `http://localhost:8000/v1`, and run the first command again. [Mock data setup (“Ohne Netz”)](https://github.com/jhbelz/agentic-interaction-data#ohne-netz)
+
 ## Setup
 
 Requires Python 3.11 or newer.
@@ -80,7 +109,9 @@ Environment variables take precedence over `.env`.
 
 ## Calendar data and logs
 
-New appointments are appended to `var/calendar.jsonl`. Calendar lookups read the mock data. Each run creates a JSONL file in `logs/` with the active condition on every line.
+New appointments are appended to `var/calendar.jsonl`. Calendar lookups read the mock data. Each run creates a JSONL file in `logs/`. The `condition` and `origin` fields identify its mode and whether it was `requested` or `triggered`. The trigger event records the signal and the time used for the decision.
+
+Answers and reasons go to standard output. Plans, approval questions, and action reports go to standard error.
 
 ## Approval dialog and Amershi guidelines
 
